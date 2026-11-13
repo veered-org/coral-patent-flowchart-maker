@@ -197,6 +197,33 @@
     }).catch(() => { /* no key from the host: the visitor's own key still works */ });
   }
   $("useclaude").addEventListener("change", () => { $("claudebox").hidden = !$("useclaude").checked || !!hostKey; if ($("useclaude").checked && !hostKey && !$("apikey").value) $("apikey").focus(); });
+  // &hostdraft=1: the host page (same origin, the parent frame) runs the drafting itself, e.g. in the visitor's own Claude on their
+  // computer. The tool posts {coral:"draft", text} up; the host posts back {coral:"status", started|error} and {coral:"figures", figures:[{title, outline}]}.
+  const hostDraft = QS.get("hostdraft") === "1" && window.parent !== window;
+  if (hostDraft) {
+    $("useclaude").checked = true; $("claudebox").hidden = true; hostKey = "";
+    $("useclaude").parentNode.lastChild.textContent = " Have Claude draft it (Claude on this computer)";
+  }
+  let hostTick = null;
+  const hostStop = () => { clearInterval(hostTick); hostTick = null; $("claimgo").disabled = false; };
+  function makeWithHost(text) {
+    hostStop(); $("claimgo").disabled = true; leftStatus("Starting Claude on this computer…");
+    window.parent.postMessage({ coral: "draft", text }, location.origin);
+  }
+  window.addEventListener("message", (e) => {
+    if (!hostDraft || e.origin !== location.origin || e.source !== window.parent || !e.data) return;
+    const d = e.data;
+    if (d.coral === "status" && d.error) { hostStop(); leftStatus("Claude could not draft it: " + d.error); }
+    else if (d.coral === "status" && d.started) {
+      const t0 = Date.now();
+      hostTick = setInterval(() => leftStatus("Claude is drafting in the terminal on this computer; approve its steps there… " + Math.round((Date.now() - t0) / 1000) + " s"), 1000);
+      $("claimgo").disabled = false;
+    } else if (d.coral === "figures" && Array.isArray(d.figures)) {
+      hostStop();
+      const figs = d.figures.filter((f) => f && typeof f.outline === "string").map((f) => ({ rows: C.parseOutline(f.outline), title: String(f.title || "") }));
+      applyFigures(figs, "Claude drafted " + (figs.length > 1 ? list(figs.map((f) => "“" + f.title + "”")) + "." : "the chart.") + " Check it against your text.");
+    }
+  });
 
   function applyFigures(figs, note) {
     figs = figs.filter((f) => f.rows && f.rows.length);
@@ -267,7 +294,7 @@
   $("claimgo").addEventListener("click", () => {
     const text = $("claim").value.trim();
     if (!text) { leftStatus("Type a description or paste claims first."); return; }
-    if ($("useclaude").checked) makeWithClaude(text); else makeByRule(text);
+    if ($("useclaude").checked) (hostDraft ? makeWithHost : makeWithClaude)(text); else makeByRule(text);
   });
 
   // ---------------------------------------------------------------- style controls
