@@ -33,6 +33,7 @@
   let commitTimer = null;
   function commit() {
     clearTimeout(commitTimer); commitTimer = null;
+    state.figures.forEach((f) => C.autoNumber(f));
     const j = JSON.stringify(state);
     if (j === hist[hi]) return;
     hist = hist.slice(0, hi + 1); hist.push(j); if (hist.length > 200) hist.shift(); hi = hist.length - 1;
@@ -108,7 +109,7 @@
       const tag = k === "label" ? "Branch" : k === "goto" ? "Loop" : k === "conn" ? "Off-page" : "";
       return '<div class="r' + (i === sel ? " sel" : "") + '" data-i="' + i + '" style="margin-left:' + row.level * 18 + 'px">' +
         '<span class="grip" draggable="true" title="Drag to reorder">⋮⋮</span>' +
-        (has ? '<input class="num" data-f="num" value="' + esc(row.num) + '" placeholder="No." title="Reference numeral" autocomplete="off">' : '<span class="k">' + tag + "</span>") +
+        (has ? '<input class="num" data-f="num" value="' + esc(row.num) + '" placeholder="No." autocomplete="off"' + (C.normStyle(fig().style).autoNum ? ' readonly title="Automatic: Style > Number the steps"' : ' title="Reference numeral"') + '>' : '<span class="k">' + tag + "</span>") +
         '<input class="txt" data-f="text" value="' + esc(row.text) + '" placeholder="' + (k === "label" ? "Yes:" : k === "goto" ? "-> 102" : "Step text") + '" autocomplete="off">' +
         (has && k !== "sub" ? '<select data-f="shape" title="Shape">' + SHAPE_OPTS.replace('value="' + row.shape + '"', 'value="' + row.shape + '" selected') + "</select>" : "") +
         '<button class="ib" data-a="out" title="Outdent">◂</button><button class="ib" data-a="in" title="Indent">▸</button>' +
@@ -116,6 +117,12 @@
         '<button class="ib" data-a="add" title="Add a step below">＋</button><button class="ib" data-a="del" title="Delete">✕</button></div>';
     }).join("") || '<p class="hint">No steps yet.</p>';
     if (focusSel && sel >= 0) { const el = box.querySelector('.r[data-i="' + sel + '"] input.txt'); if (el) { el.focus(); el.select(); } }
+  }
+  // automatic numerals: refresh the numeral boxes (read-only then) and the outline without redrawing the rows under the cursor
+  function syncNums() {
+    const auto = !!C.normStyle(fig().style).autoNum;
+    rowsBox.querySelectorAll(".r").forEach((r) => { const el = r.querySelector('[data-f="num"]'), row = rows()[+r.dataset.i]; if (el && row) { el.value = row.num || ""; el.readOnly = auto; el.title = auto ? "Automatic: Style > Number the steps" : "Reference numeral"; } });
+    if (document.activeElement !== $("outline")) $("outline").value = C.toOutline(rows());
   }
   const rowsBox = $("rows");
   rowsBox.addEventListener("input", (e) => {
@@ -229,10 +236,12 @@
     figs = figs.filter((f) => f.rows && f.rows.length);
     if (!figs.length) { leftStatus("Nothing to chart in that text."); return; }
     const f0 = fig(); f0.rows = figs[0].rows; f0.pageLabels = [];
-    const fitted = C.fitOneSheet(f0, measure); if (fitted) f0.style = fitted;
-    figs.slice(1).forEach((x, i) => { const nf = newFigure("", x.rows); nf.style = clone(f0.style); const ft = C.fitOneSheet(nf, measure); if (ft) nf.style = ft; state.figures.splice(state.cur + 1 + i, 0, nf); });
+    if (!String(f0.label || "").trim()) f0.label = "1";
+    let nextNo = Math.max(0, ...state.figures.map((f) => parseInt(f.label, 10) || 0));
+    C.autoNumber(f0); const fitted = C.fitOneSheet(f0, measure); if (fitted) f0.style = fitted;
+    figs.slice(1).forEach((x, i) => { const nf = newFigure(String(++nextNo), x.rows); nf.style = clone(f0.style); C.autoNumber(nf); const ft = C.fitOneSheet(nf, measure); if (ft) nf.style = ft; state.figures.splice(state.cur + 1 + i, 0, nf); });
     sel = -1; commit(); showTab("steps"); renderAll();
-    leftStatus(note + (figs.length > 1 ? " " + figs.length + " figures: the new ones need a figure number." : ""));
+    leftStatus(note + (figs.length > 1 ? " " + figs.length + " figures." : ""));
   }
   const list = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
   function makeByRule(text) {
@@ -390,6 +399,7 @@
 
   // ---------------------------------------------------------------- preview and checks
   function renderPreview() {
+    if (C.autoNumber(fig())) syncNums();
     L = C.layout(fig(), measure);
     $("sheets").innerHTML = L.pages.map((p) => '<div class="sheet">' + C.toSVG(p, L.style, { guides: true }) + "</div>").join("");
     const viol = L.issues.filter((i) => i.sev === "violation"), notes = L.issues.filter((i) => i.sev !== "violation");
@@ -445,6 +455,9 @@
         status("Building the PDF…");
         const bytes = await X.toPDF(L.pages, L.style, window.PDFLib, window.fontkit, await fontFile(L.style.font), (L.style.caption === "Fig." ? "Fig. " : "FIG. ") + (fig().label || ""));
         download(new Blob([bytes], { type: "application/pdf" }), name + ".pdf");
+      } else if (type === "pptx" || type === "odg") {
+        const O = window.CoralOffice, bytes = type === "pptx" ? O.toPPTX(L.pages, L.style) : O.toODG(L.pages, L.style);
+        download(new Blob([bytes], { type: type === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/vnd.oasis.opendocument.graphics" }), name + "." + type);
       } else if (type === "svg") {
         L.pages.forEach((p, i) => download(new Blob([C.toSVG(p, L.style)], { type: "image/svg+xml" }), name + (many ? "-sheet" + (i + 1) : "") + ".svg"));
       } else {
@@ -458,7 +471,7 @@
           download(await withDpi(blob, dpi), name + (many ? "-sheet" + (i + 1) : "") + ".png");
         }
       }
-      status("Saved " + name + "." + type + (many && type !== "pdf" ? " (" + L.pages.length + " sheets)" : "") + ".");
+      status("Saved " + name + "." + type + (many && !/^(pdf|pptx|odg)$/.test(type) ? " (" + L.pages.length + " sheets)" : "") + ".");
     } catch (err) { console.error(err); status("Export failed: " + (err && err.message ? err.message : err)); }
   }
   // Writes the resolution into the PNG (a pHYs chunk) so it opens at the right physical size.

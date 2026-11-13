@@ -49,7 +49,7 @@
       borderWeight: 1.25, arrowWeight: 1.25,
       line: "elbow", dash: "solid", head: "filled", headSize: 8,
       padding: 6, boxWidth: 6.5, gapY: 26, gapX: 26,
-      numeralPos: "right", caption: "FIG.", wrap: "auto",
+      numeralPos: "right", autoNum: true, caption: "FIG.", wrap: "auto",
       stroke: "#000000", fill: "none", textColor: "#000000",
     };
   }
@@ -114,6 +114,31 @@
     if (RE_TERM.test(t)) return "term";
     if (p >= 0) return "sub";
     return "step";
+  }
+
+  // Automatic reference numerals: FIG. N numbers its steps and decisions N10, N20, N30 ... and the sub-steps
+  // of a step N12, N14 ... (finer steps when a figure has more than nine). Start / End get none. Rewrites every numeral of the
+  // figure, so inserting a step renumbers the rest; turn autoNum off (Style > Numerals) to type numerals by hand. true = changed.
+  function autoNumber(fig) {
+    if (!normStyle(fig.style).autoNum) return false;
+    const base = parseInt(String(fig.label || "").trim(), 10), rows = fig.rows || [];
+    if (!(base > 0)) return false;
+    const kinds = rows.map((r, i) => rowKind(rows, i)), owner = [], mains = [], subs = {};
+    rows.forEach((r, i) => {
+      const k = kinds[i], p = parentOf(rows, i);
+      if (k === "step" || k === "decision" || (k === "sub" && kinds[p] === "label")) { owner[i] = i; mains.push(i); }
+      else if (k === "sub") { const o = owner[p] != null ? owner[p] : p; owner[i] = o; (subs[o] = subs[o] || []).push(i); }
+    });
+    const n = mains.length, step = n <= 9 ? 10 : n <= 19 ? 5 : n <= 49 ? 2 : 1, want = rows.map(() => null);
+    mains.forEach((i, k) => {
+      const v = base * 100 + step * (k + 1); want[i] = String(v);
+      const ss = subs[i] || [], sstep = step === 10 ? (ss.length <= 4 ? 2 : 1) : step === 5 && ss.length <= 4 ? 1 : 0;
+      ss.forEach((j, m) => { want[j] = sstep && (m + 1) * sstep < step ? String(v + (m + 1) * sstep) : v + String.fromCharCode(97 + Math.min(m, 25)); });
+    });
+    rows.forEach((r, i) => { if (kinds[i] === "term") want[i] = ""; });
+    let changed = false;
+    rows.forEach((r, i) => { if (want[i] != null && (r.num || "") !== want[i]) { r.num = want[i]; changed = true; } });
+    return changed;
   }
 
   function parseOutline(text) {
@@ -1004,7 +1029,8 @@
         const hs = Math.min(S.headSize, Math.max(3, len * 0.9));
         const cut = head === "filled" || head === "barbed" ? hs * 0.6 : head === "hollow" ? hs : 0;
         const linePts = pts.slice(0, -1).concat([P(b.x - ux * cut, b.y - uy * cut)]);
-        ops.push({ t: "path", d: polyPath(linePts, S.line === "curved" ? Math.min(S.gapY * 0.45, 14) : 0), stroke: S.stroke, sw: S.arrowWeight, fill: "none", dash: S.dash === "dashed" ? [S.arrowWeight * 4, S.arrowWeight * 3] : null, cls: "edge" });
+        ops.push({ t: "path", d: polyPath(linePts, S.line === "curved" ? Math.min(S.gapY * 0.45, 14) : 0), stroke: S.stroke, sw: S.arrowWeight, fill: "none", dash: S.dash === "dashed" ? [S.arrowWeight * 4, S.arrowWeight * 3] : null, cls: "edge",
+          full: polyPath(pts, S.line === "curved" ? Math.min(S.gapY * 0.45, 14) : 0), head });   // full + head: the editable exports draw the line to the tip with a native arrowhead
         if (head !== "none") {
           const px = -uy, py = ux, bw2 = hs * 0.36, bx2 = b.x - ux * hs, by2 = b.y - uy * hs;
           const l = [bx2 + px * bw2, by2 + py * bw2], r = [bx2 - px * bw2, by2 - py * bw2];
@@ -1015,12 +1041,15 @@
       }
       for (const s of ctx.shapes) {
         const cx = s.cx + dx, cy = s.cy + dy;
-        ops.push({ t: "path", d: shapePath(s.shape, cx, cy, s.w, s.h, s.inset), stroke: S.stroke, sw: S.borderWeight, fill: S.fill, ri: s.ri, cls: "shape" });
         const th = s.lines.length * lh, rectish = !/^(diamond|oval|circle|stadium)$/.test(s.shape);
         const align = rectish ? S.align : "center", inner = s.w / 2 - S.padding - (s.inset || 0);
         const tx = align === "left" ? cx - inner : align === "right" ? cx + inner : cx;
         const tcy = s.textCy != null ? s.textCy + dy : cy;
-        s.lines.forEach((ln, k) => ops.push({ t: "text", x: tx, y: tcy - th / 2 + k * lh + (lh + fontDef.cap * fs) / 2, s: ln, size: fs, color: S.textColor, anchor: align === "left" ? "start" : align === "right" ? "end" : "middle", ri: s.ri }));
+        // sh: what the editable exports (PPTX, ODG) need to make a real shape with its own text
+        ops.push({ t: "path", d: shapePath(s.shape, cx, cy, s.w, s.h, s.inset), stroke: S.stroke, sw: S.borderWeight, fill: S.fill, ri: s.ri, cls: "shape",
+          sh: { shape: s.shape, x: cx - s.w / 2, y: cy - s.h / 2, w: s.w, h: s.h, inset: s.inset || 0, text: s.lines.join(" "), align, pad: S.padding + (s.inset || 0),
+            inside: s.textCy == null, area: { x: cx - s.w / 2, y: tcy - th / 2 - 2, w: s.w, h: th + 4 } } });
+        s.lines.forEach((ln, k) => ops.push({ t: "text", x: tx, y: tcy - th / 2 + k * lh + (lh + fontDef.cap * fs) / 2, s: ln, size: fs, color: S.textColor, anchor: align === "left" ? "start" : align === "right" ? "end" : "middle", ri: s.ri, of: 1 }));
         if (s.num) {
           const f = numeralSpot(Object.assign({}, s, { cx, cy }), s.numSide || side, m(s.num), fs), sg = (s.numSide || side) === "left" ? -1 : 1;
           ops.push({ t: "path", d: [["M", f.ax, f.ay], ["Q", f.ax + sg * 7, f.ay - 1, f.tx - sg * 2.5, f.base - fs * 0.3]], stroke: S.stroke, sw: Math.max(MIN_LINE_PT, S.borderWeight * 0.7), fill: "none", cls: "lead" });
@@ -1183,6 +1212,6 @@
     return out.filter(Boolean).join(" ");
   }
 
-  return { PT_CM, PAPERS, USPTO_MARGINS, MIN_LETTER_CM, FONTS, SHAPES, HEADS, PRESETS, minFontSize, usptoStyle, webStyle, normStyle,
+  return { autoNumber, PT_CM, PAPERS, USPTO_MARGINS, MIN_LETTER_CM, FONTS, SHAPES, HEADS, PRESETS, minFontSize, usptoStyle, webStyle, normStyle,
     parseOutline, toOutline, parseClaim, shortLabel, commandLabel, splitClaims, claimsToFigures, parseDescription, textToFigures, rowKind, isDecisionRow, parentOf, buildTree, layout, fitOneSheet, toSVG, pathD, describe };
 });

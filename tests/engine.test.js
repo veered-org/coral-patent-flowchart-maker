@@ -82,5 +82,24 @@ const tall = { label: "9", rows: C.parseOutline(Array.from({ length: 11 }, (_, i
 const before = C.layout(tall, measure).pages.length, fitted = C.fitOneSheet(tall, measure);
 ok(before > 1 && fitted && C.layout(Object.assign({}, tall, { style: fitted }), measure).pages.length === 1, "fit on one sheet: " + before + " sheets -> 1");
 
+// automatic numerals: FIG. N -> N10, N20 ...; sub-steps N12 ...; branch steps are main steps; no numeral on Start/End
+{
+  const fig = { label: "2", style: C.usptoStyle(), rows: C.parseOutline("Start\nReceive a request\n    wherein the request is signed\n    wherein it has a date\nValid?\n    Yes:\n        Send a reply\n    No:\n        -> Receive a request\nEnd") };
+  const assert = require("assert");
+  assert.strictEqual(C.autoNumber(fig), true);
+  assert.deepStrictEqual(fig.rows.map((r) => r.num), ["", "210", "212", "214", "220", "", "230", "", "", ""]);
+  assert.strictEqual(C.autoNumber(fig), false);
+  fig.rows.splice(1, 0, { level: 0, text: "Open the door", num: "", shape: "" });
+  C.autoNumber(fig);
+  assert.deepStrictEqual(fig.rows.filter((r) => r.num).map((r) => r.num), ["210", "220", "222", "224", "230", "240"]);
+  const big = { label: "1", style: C.usptoStyle(), rows: C.parseOutline(Array.from({ length: 12 }, (_, i) => "Step " + i).join("\n")) };
+  C.autoNumber(big); assert.strictEqual(big.rows[11].num, "160"); assert.strictEqual(big.rows[0].num, "105");
+  const off = { label: "1", style: Object.assign(C.usptoStyle(), { autoNum: false }), rows: C.parseOutline("Do it") };
+  assert.strictEqual(C.autoNumber(off), false); assert.strictEqual(off.rows[0].num, "");
+  const nolabel = { label: "", style: C.usptoStyle(), rows: C.parseOutline("Do it") };
+  assert.strictEqual(C.autoNumber(nolabel), false);
+  console.log("autoNumber ok");
+}
+
 console.log(fails ? fails + " FAILED" : "all passed");
 process.exit(fails ? 1 : 0);

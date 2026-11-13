@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patent Flowchart Maker</title>
-<meta name="description" content="Turn a description, a pasted claim or a full claim set into a decision flowchart, laid out for you and checked against the USPTO drawing rules (37 CFR 1.84). Exports PDF with embedded fonts, SVG and 300 dpi PNG, plus starter text for the Detailed Description.">
+<meta name="description" content="Turn a description, a pasted claim or a full claim set into a decision flowchart, laid out for you and checked against the USPTO drawing rules (37 CFR 1.84). Exports PDF with embedded fonts, SVG, 300 dpi PNG and editable PowerPoint / LibreOffice files, plus starter text for the Detailed Description.">
 <!-- SITE-HEAD -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -201,6 +201,8 @@ details.stylebox>summary{font-size:11.5px;letter-spacing:.1em;text-transform:upp
       <button class="btn" data-exp="pdf">PDF</button>
       <button class="btn alt" data-exp="svg">SVG</button>
       <button class="btn alt" data-exp="png">PNG</button>
+      <button class="btn alt" data-exp="pptx" title="Editable: PowerPoint, Keynote, Google Slides">PowerPoint</button>
+      <button class="btn alt" data-exp="odg" title="Editable: LibreOffice Draw">LibreOffice</button>
       <select id="dpi" style="border:1px solid #C9CED8;border-radius:7px;padding:4px 6px;font-size:12.5px"><option value="300">300 dpi</option><option value="600">600 dpi</option></select>
     </div>
     <div class="status" id="status"></div>
@@ -243,6 +245,7 @@ details.stylebox>summary{font-size:11.5px;letter-spacing:.1em;text-transform:upp
       <label class="f">Alignment<select data-k="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
       <label class="f wide">Numerals<select data-k="numeralPos"><option value="right">Beside the shape, right</option><option value="left">Beside the shape, left</option><option value="inside">Inside the shape</option></select></label>
     </div>
+    <label class="chk"><input type="checkbox" data-k="autoNum"> Number the steps (FIG. 1: 110, 120 …)</label>
 
     <h2>Shapes</h2>
     <div class="grid">
@@ -281,8 +284,9 @@ details.stylebox>summary{font-size:11.5px;letter-spacing:.1em;text-transform:upp
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
-<script src="engine.js?v=4"></script>
+<script src="engine.js?v=5"></script>
 <script src="export.js?v=1"></script>
-<script src="app.js?v=5"></script>
+<script src="office.js?v=1"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
