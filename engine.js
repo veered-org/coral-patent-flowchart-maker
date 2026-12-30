@@ -136,7 +136,18 @@
       ss.forEach((j, m) => { want[j] = sstep && (m + 1) * sstep < step ? String(v + (m + 1) * sstep) : v + String.fromCharCode(97 + Math.min(m, 25)); });
     });
     rows.forEach((r, i) => { if (kinds[i] === "term") want[i] = ""; });
+    // loops written with a numeral ("-> 102", "No: -> step 102") follow the step they point at
+    const key = (s) => String(s).trim().replace(/^step\s+/i, "").toLowerCase(), moved = {};
+    rows.forEach((r, i) => { const k = key(r.num || ""); if (k && !(k in moved)) moved[k] = want[i] != null ? want[i] : r.num; });
     let changed = false;
+    rows.forEach((r, i) => {
+      const t = r.text || "", at = kinds[i] === "goto" ? 0 : kinds[i] === "label" ? t.indexOf(":") + 1 : -1;
+      if (at < 0 || (kinds[i] === "label" && !at)) return;
+      const m = t.slice(at).trim().match(RE_GOTO), to = m && moved[key(m[1])];
+      if (!to || to.toLowerCase() === key(m[1])) return;
+      const end = t.trimEnd(), num = m[1].trim().replace(/^step\s+/i, "");
+      r.text = end.slice(0, end.length - num.length) + to; changed = true;
+    });
     rows.forEach((r, i) => { if (want[i] != null && (r.num || "") !== want[i]) { r.num = want[i]; changed = true; } });
     return changed;
   }

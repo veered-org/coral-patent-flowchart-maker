@@ -35,7 +35,7 @@ Coral turns a description, a claim, or a full claim set into a decision flowchar
 | Black and white, 1.84(a)(1), (m) | No color, fill or shading |
 | Lettering, 1.84(p)(3) | The size control stops where capitals are 0.32 cm high (13.5 pt in Liberation Sans) |
 | View label, 1.84(u) | "FIG. X" with the X you type; a chart on several sheets gets 3A, 3B (editable) |
-| Reference numerals, 1.84(p) | You type each numeral; the tool never assigns or renumbers them, and flags a numeral used twice |
+| Reference numerals, 1.84(p) | Numbered by figure (FIG. 1: 110, 120 …) and renumbered when a step is added, with loops following their step. Turn that off under Style to type your own; a numeral used twice is flagged |
 | Sheet numbers | None added |
 
 The checker lists every violation beside the drawing and again before an export. Switch compliance mode off to lift the limits.

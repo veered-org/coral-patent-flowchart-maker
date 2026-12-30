@@ -98,6 +98,19 @@ ok(before > 1 && fitted && C.layout(Object.assign({}, tall, { style: fitted }), 
   assert.strictEqual(C.autoNumber(off), false); assert.strictEqual(off.rows[0].num, "");
   const nolabel = { label: "", style: C.usptoStyle(), rows: C.parseOutline("Do it") };
   assert.strictEqual(C.autoNumber(nolabel), false);
+  // loops follow the step they point at, however it is renumbered
+  const loop = { label: "1", style: C.usptoStyle(), rows: C.parseOutline("102: Receive a request\n104: Valid?\n    Yes:\n        106: Send a reply\n        108: Late?\n            Yes: -> step 104\n            No: Go on\n    No:\n        -> 102\nEnd") };
+  const bad = (f) => C.layout(f, measure).issues.filter((i) => /Loop target/.test(i.msg)).length;
+  C.autoNumber(loop);
+  const gos = (f) => f.rows.map((r) => r.text).filter((t) => t.includes("->"));
+  assert.deepStrictEqual(gos(loop), ["Yes: -> step 120", "-> 110"]); assert.strictEqual(bad(loop), 0);
+  loop.rows.unshift({ level: 0, text: "Open the door", num: "", shape: "" });
+  assert.strictEqual(C.autoNumber(loop), true);
+  assert.deepStrictEqual(gos(loop), ["Yes: -> step 130", "-> 120"]); assert.strictEqual(bad(loop), 0);
+  loop.label = "3"; C.autoNumber(loop); assert.deepStrictEqual(gos(loop), ["Yes: -> step 330", "-> 320"]);
+  assert.strictEqual(C.autoNumber(loop), false);
+  const words = { label: "1", style: C.usptoStyle(), rows: C.parseOutline("Receive a request\nValid?\n    Yes: Go on\n    No:\n        -> Receive a request") };
+  C.autoNumber(words); assert.deepStrictEqual(gos(words), ["-> Receive a request"]);
   console.log("autoNumber ok");
 }
 

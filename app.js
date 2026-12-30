@@ -14,6 +14,11 @@
   let state, hist = [], hi = -1, sel = -1, tab = "steps", L = null, pendingExport = null;
   try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
   if (!state || !Array.isArray(state.figures) || !state.figures.length) state = { app: "coral", version: 1, figures: [newFigure("1", C.parseOutline(SAMPLE))], cur: 0 };
+  // the opening example saved before 12-30-2026 still loops to 102, a numeral its steps no longer had
+  state.figures.forEach((f) => {
+    const r = f.rows || [], to = r.find((x) => x.text === "Receive a sign-in request"), g = r.find((x) => x.text === "No: -> 102");
+    if (to && to.num && g && !r.some((x) => x.num === "102")) g.text = "No: -> " + to.num;
+  });
   const fig = () => state.figures[Math.min(state.cur, state.figures.length - 1)];
 
   // ---------------------------------------------------------------- text measuring
@@ -121,7 +126,7 @@
   // automatic numerals: refresh the numeral boxes (read-only then) and the outline without redrawing the rows under the cursor
   function syncNums() {
     const auto = !!C.normStyle(fig().style).autoNum;
-    rowsBox.querySelectorAll(".r").forEach((r) => { const el = r.querySelector('[data-f="num"]'), row = rows()[+r.dataset.i]; if (el && row) { el.value = row.num || ""; el.readOnly = auto; el.title = auto ? "Automatic: Style > Number the steps" : "Reference numeral"; } });
+    rowsBox.querySelectorAll(".r").forEach((r) => { const el = r.querySelector('[data-f="num"]'), row = rows()[+r.dataset.i], tx = r.querySelector('[data-f="text"]'); if (tx && row && tx !== document.activeElement && tx.value !== row.text) tx.value = row.text; if (el && row) { el.value = row.num || ""; el.readOnly = auto; el.title = auto ? "Automatic: Style > Number the steps" : "Reference numeral"; } });
     if (document.activeElement !== $("outline")) $("outline").value = C.toOutline(rows());
   }
   const rowsBox = $("rows");
