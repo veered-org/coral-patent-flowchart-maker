@@ -6,6 +6,8 @@ Coral turns a description, a claim, or a full claim set into a decision flowchar
 
 **Try it:** open `index.html` from any web server (`python3 -m http.server`). Nothing is uploaded; charts are kept in the browser and in the project files you save.
 
+*Need a patent attorney? [Feigin and Fridman](https://PatentLawNY.com), patent and trademark law firm: [PatentLawNY.com](https://PatentLawNY.com). Attorney Advertising.*
+
 ## What it does
 - **Describe or paste:** type what the process does in plain sentences, or paste one claim or the whole claim set, and press Make the flowchart.
   - A description becomes steps; "If …, …; otherwise, …" becomes a decision with both branches; "go back to …" becomes a loop.
